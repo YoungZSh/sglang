@@ -99,6 +99,8 @@ class SystemOneRequest(BaseModel):
     questions: Dict[str, SystemOneQuestion] = Field(min_length=1)
     # SGLang extension, for chat templates whose reasoning toggle needs a kwarg.
     chat_template_kwargs: Dict[str, Any] = Field(default_factory=dict)
+    # Assert the checkpoint's serving mode; never silently reinterpret isolated.
+    mode: Optional[Literal["separate", "isolated"]] = None
 
     # /v1/decisions fields, which would change the answers if honored or ignored.
     # Declared only to refuse them by name, and hidden from the schema.
@@ -147,6 +149,7 @@ class SystemOneUsage(BaseModel):
 
 class SystemOneResponse(BaseModel):
     model: str
+    mode: Optional[Literal["separate", "isolated"]] = None
     answers: Dict[
         str, Union[SystemOneNoulAnswer, SystemOneChoiceAnswer, SystemOneScoreAnswer]
     ]
