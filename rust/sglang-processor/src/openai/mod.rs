@@ -6,7 +6,7 @@
 //! behavior is not reproduced here come back as [`Unsupported`], and the host
 //! sends them to the engine's own OpenAI route.
 
-mod beam_tag;
+pub(crate) mod beam_tag;
 mod chat;
 mod completions;
 mod kimi_k3_tag;
@@ -19,7 +19,7 @@ use sglang_api_types::api::v1::{GenerateResponse, GenerateStreamError};
 
 pub use chat::{
     ChatModel, ChatResponder, DeepSeekOutputError, ReasoningToggle, has_reasoning_alias,
-    lower_chat, lower_chat_with_prompt, valid_chat_message,
+    lower_chat, lower_chat_with_prompt, valid_chat_message, validate_beam_tokenize_request,
 };
 pub use completions::{CompletionResponder, lower_completion};
 pub use pieces::TokenPieces;
