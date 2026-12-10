@@ -1972,12 +1972,14 @@ class Qwen3_5ForCausalLM(nn.Module):
                 raise ValueError(
                     "PPLX isolated requires text-only full prefill without cached prefixes"
                 )
+            # The VLM wrapper passes embeddings and input_ids=None. The batch
+            # retains the original token IDs needed by the isolated layout.
             layout = build_layout(
-                input_ids.tolist(),
+                forward_batch.input_ids.tolist(),
                 forward_batch.extend_seq_lens_cpu,
                 *self.pplx_isolated_token_ids,
                 self.config.linear_conv_kernel_dim,
-                input_ids.device,
+                forward_batch.input_ids.device,
             )
             forward_batch.pplx_isolated_layout = layout
             positions = (
