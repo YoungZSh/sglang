@@ -3,16 +3,37 @@
 import unittest
 
 import torch
-
 from sglang.kernels.ops.pplx_isolated_conv import reference
 from sglang.srt.entrypoints.systemone.isolated import pack_questions, probabilities
-from sglang.srt.layers.attention.pplx_isolated import build_layout
+from sglang.srt.layers.attention.pplx_isolated import (
+    build_layout,
+    native_gated_rms_norm,
+)
 from sglang.test.ci.ci_register import register_cpu_ci
 
 register_cpu_ci(est_time=2, suite="base-a-test-cpu")
 
 
 class PplxIsolatedTests(unittest.TestCase):
+    def test_gdn_norm_preserves_transformers_rounding(self):
+        from transformers.models.qwen3_5.modeling_qwen3_5 import Qwen3_5RMSNormGated
+
+        for dtype in (torch.float32, torch.float16, torch.bfloat16):
+            with self.subTest(dtype=dtype):
+                generator = torch.Generator().manual_seed(123)
+                x = torch.randn(64, 128, generator=generator).to(dtype)
+                z = torch.randn(64, 128, generator=generator).to(dtype)
+                norm = Qwen3_5RMSNormGated(128).to(dtype)
+                with torch.no_grad():
+                    norm.weight.copy_(
+                        (1 + 0.15 * torch.randn(128, generator=generator)).to(dtype)
+                    )
+                    expected = norm(x, z)
+                    actual = native_gated_rms_norm(
+                        x, z, norm.weight, norm.variance_epsilon
+                    )
+                self.assertTrue(torch.equal(actual, expected))
+
     def test_report_shared_and_markers_preserved(self):
         packed, anchors, labels = pack_questions(
             [([1, 9, 2, 8], [11, 12], []), ([1, 9, 3, 4, 8], [12, 11], [])], 9, 8, 7

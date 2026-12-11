@@ -121,6 +121,19 @@ def full_attention(q, k, v, layout, num_heads, num_kv_heads, head_dim, scale):
     return value.reshape(-1, num_heads * head_dim)
 
 
+def native_gated_rms_norm(x, z, weight, eps):
+    """Preserve the checkpoint's rounding before weighting and gating.
+
+    The generic fused GDN norm keeps these intermediates in FP32. The PPLX
+    Transformers path rounds normalized values and the weighted product to the
+    input dtype, which matters for BF16 decision probabilities.
+    """
+    value = x.float()
+    value = value * torch.rsqrt(value.square().mean(-1, keepdim=True) + eps)
+    value = weight * value.to(x.dtype)
+    return (value * torch.nn.functional.silu(z.float())).to(x.dtype)
+
+
 def gated_delta(module, qkvz, ba, layout):
     from sglang.kernels.ops.attention.fla.chunk import chunk_gated_delta_rule
     from sglang.kernels.ops.pplx_isolated_conv import isolated_conv
@@ -173,7 +186,10 @@ def gated_delta(module, qkvz, ba, layout):
     core = torch.empty_like(v)
     for index, output in outputs:
         core[:, index] = output
-    core = module.norm(
-        core.reshape(-1, module.head_v_dim), z.reshape(-1, module.head_v_dim)
+    core = native_gated_rms_norm(
+        core.reshape(-1, module.head_v_dim),
+        z.reshape(-1, module.head_v_dim),
+        module.norm.weight,
+        module.norm.eps,
     )
     return module.out_proj(core.reshape(tokens, -1))[0]
